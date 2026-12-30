@@ -49,6 +49,13 @@ test("Liquidity mirror and LiquidityLens skip Sunday, VakraX daily on weekdays a
   assert.deepEqual(names(ist(2026, 12, 21, 9, 0)), []);
 });
 
+test("StateFinances scores on the 28th at 13:50 only", () => {
+  assert.deepEqual(flows(ist(2027, 1, 28, 13, 50)), ["scores.yml"]);
+  assert.deepEqual(names(ist(2027, 1, 28, 13, 50)), ["StateFinances:"]);
+  assert.deepEqual(names(ist(2027, 1, 27, 13, 50)), []);
+  assert.deepEqual(names(ist(2027, 2, 28, 13, 55)), []);
+});
+
 test("PricePulseIndia only in its release windows, twice 30 minutes apart", () => {
   assert.deepEqual(names(ist(2027, 1, 12, 16, 5)), ["PricePulseIndia:cpi"]);
   assert.deepEqual(names(ist(2027, 1, 12, 16, 35)), ["PricePulseIndia:cpi"]);
