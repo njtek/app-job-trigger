@@ -22,6 +22,9 @@ export const JOBS = [
   { app: "app-job-trigger", workflow: "vakrax.yml", time: "09:00", days: [0], inputs: { mode: "weekly" } },
   // PricePulseIndia's reservoir storage (reservoirs.earth, weekly) into its private R2 bucket: Tuesday morning.
   { app: "app-job-trigger", workflow: "pricepulse.yml", time: "09:30", days: [2] },
+  // StateFinances scores (private repo, about a minute): the 28th, the day after india-open-data's monthly CAG pull.
+  // Its run also redeploys the scorecard site through Cloudflare Workers Builds.
+  { app: "StateFinances", workflow: "scores.yml", time: "13:50", dates: [28] },
   // CPI: 12th at 4 PM, or the next working day.
   ...["16:05", "16:35"].map((time) => ({
     app: "PricePulseIndia",
