@@ -30,9 +30,18 @@ def page_text() -> str:
 
 
 def parse(text: str) -> dict:
+    """The national block: "reservoir levels 53.6 % full Against a year ago -19.6 points from 73.2 % ..."
+
+    The year-ago change is on the same reservoirs both years, so the like-for-like ratio is
+    (from + change) / from, kept as pct_full_last_year_same and change_points_year.
+    """
     out: dict = {}
-    if m := re.search(rf"{NUM}\s*%\s*full", text, re.I):
+    if m := re.search(rf"reservoir levels\s*{NUM}\s*%\s*full", text, re.I):
         out["pct_full"] = float(m.group(1))
+    if m := re.search(rf"Against a year ago\s*([-−+]?)\s*{NUM}\s*points\s*from\s*{NUM}\s*%", text, re.I):
+        sign = -1.0 if m.group(1) in ("-", "−") else 1.0
+        out["change_points_year"] = sign * float(m.group(2))
+        out["pct_full_last_year"] = float(m.group(3))
     if m := re.search(rf"stored\s*{NUM}\s*BCM\s*of\s*{NUM}\s*BCM", text, re.I):
         out["storage_bcm"], out["capacity_bcm"] = float(m.group(1)), float(m.group(2))
     if m := re.search(r"Updated\s+([A-Z][a-z]{2,8}\.? \d{1,2}, \d{4})", text):
@@ -42,11 +51,6 @@ def parse(text: str) -> dict:
                 break
             except ValueError:
                 continue
-    # "Against a year ago": the national figure now and a year earlier, both in % full.
-    if m := re.search(rf"year ago.{{0,160}}?{NUM}\s*%.{{0,40}}?{NUM}\s*%", text, re.I):
-        a, b = float(m.group(1)), float(m.group(2))
-        now = out.get("pct_full")
-        out["pct_full_last_year"] = b if now is not None and abs(a - now) < 0.05 else a
     return out
 
 
@@ -59,7 +63,7 @@ def main(argv: list[str]) -> int:
         print("parsed keys:", sorted(parse(text)))
         return 0
     got = parse(text)
-    need = {"pct_full", "pct_full_last_year", "as_of"}
+    need = {"pct_full", "pct_full_last_year", "change_points_year", "as_of"}
     if not need <= got.keys():
         print(f"::error::reservoirs.earth page changed: missing {sorted(need - got.keys())}")
         return 1
