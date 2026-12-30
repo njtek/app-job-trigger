@@ -49,6 +49,12 @@ test("Liquidity mirror and LiquidityLens skip Sunday, VakraX daily on weekdays a
   assert.deepEqual(names(ist(2026, 12, 21, 9, 0)), []);
 });
 
+test("CAG mirror on the 27th at 09:50 only", () => {
+  assert.deepEqual(flows(ist(2027, 1, 27, 9, 50)), ["cag-states.yml"]);
+  assert.deepEqual(names(ist(2027, 1, 27, 9, 50)), ["india-open-data:"]);
+  assert.deepEqual(names(ist(2027, 1, 26, 9, 50)), []);
+});
+
 test("StateFinances scores on the 28th at 13:50 only", () => {
   assert.deepEqual(flows(ist(2027, 1, 28, 13, 50)), ["scores.yml"]);
   assert.deepEqual(names(ist(2027, 1, 28, 13, 50)), ["StateFinances:"]);
