@@ -20,6 +20,8 @@ export const JOBS = [
   // run the same night picks up what the 19:00 run could not get. A session's Telegram alert still goes out only once.
   { app: "app-job-trigger", workflow: "vakrax.yml", time: "23:45", days: [1, 2, 3, 4, 5], inputs: { mode: "daily" } },
   { app: "app-job-trigger", workflow: "vakrax.yml", time: "09:00", days: [0], inputs: { mode: "weekly" } },
+  // PricePulseIndia's reservoir storage (reservoirs.earth, weekly) into its private R2 bucket: Tuesday morning.
+  { app: "app-job-trigger", workflow: "pricepulse.yml", time: "09:30", days: [2] },
   // CAG state accounts mirror (public, up to 4 hours): the 27th, after most states post the month's report.
   { app: "india-open-data", workflow: "cag-states.yml", time: "09:50", dates: [27] },
   // StateFinances scores (private repo, about a minute): the 28th, the day after india-open-data's monthly CAG pull.

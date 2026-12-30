@@ -1,0 +1,51 @@
+name: PricePulseIndia reservoirs
+# Reads all-India reservoir storage (% full now and a year ago) from reservoirs.earth/india once a week and puts it in
+# PricePulseIndia's private R2 bucket (pricepulse-data/reservoirs/india.json), where its build reads it for the CPI
+# forecast. The figures come from CWC's weekly bulletin, which CWC does not let others republish, so nothing is
+# committed or printed here: these logs are public. CWC's own site refuses GitHub's runners.
+#
+# Secrets (already here for the other apps): CLOUDFLARE_API_TOKEN (Workers R2 Storage: Edit) and CLOUDFLARE_ACCOUNT_ID.
+# On a pull request that changes this file it only shows the page's shape, with every digit masked.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [".github/workflows/pricepulse.yml", "scripts/pricepulse_reservoirs.py"]
+
+concurrency:
+  group: pricepulse-reservoirs
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/pricepulse_reservoirs.py --probe
+
+  run:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check the secrets
+        run: |
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            [ -n "${!v}" ] || { echo "::error::The $v secret is missing (see the top of this file)."; exit 1; }
+          done
+      - uses: actions/checkout@v4
+      - name: Read reservoirs.earth
+        run: python3 scripts/pricepulse_reservoirs.py "$RUNNER_TEMP/india.json"
+      - name: Put it in R2
+        run: |
+          npx --yes wrangler@4 r2 object put pricepulse-data/reservoirs/india.json \
+            --file "$RUNNER_TEMP/india.json" --content-type application/json --remote > /dev/null 2>&1 \
+            || { echo "::error::R2 upload failed"; exit 1; }
+          echo "saved to R2"
