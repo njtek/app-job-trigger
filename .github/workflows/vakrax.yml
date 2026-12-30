@@ -65,6 +65,36 @@ jobs:
           done
           [ "$bad" = 0 ] || { echo "::error::A fund flows source refused GitHub's runner"; exit 1; }
 
+  # TEMPORARY (test PR only, not to merge): runs VakraX's fund flows fetchers from empty files on GitHub's runner, with
+  # no R2 access, to show the fetches themselves work. The scripts print only counts and dates.
+  fund-fetch-test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: njtek/VakraX
+          ref: nishant/project-thread-65gtqj
+          token: ${{ secrets.APPS_TRIGGER_ORG_TOKEN }}
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install requests pandas numpy pyyaml xlrd openpyxl pdfplumber
+      - name: Fund flows fetches from scratch
+        env: { VAKRAX_QUIET: "1" }
+        run: |
+          cd pipeline/fetch; bad=0
+          for s in amfi_monthly.py amfi_folio.py amfi_sip.py amfi_nav.py inst_flows.py; do
+            echo "::group::$s"; t=$SECONDS
+            python $s 2>&1 | tail -15 || bad=1
+            [ "${PIPESTATUS[0]}" = 0 ] || bad=1
+            echo "$s took $((SECONDS-t))s"; echo "::endgroup::"
+          done
+          cd ../..; for f in data/mf_*.csv data/mf_nav.csv.gz data/inst_flows_daily.csv data/fpi_monthly.csv; do
+            [ -f "$f" ] && echo "$f $(stat -c %s "$f") bytes" || echo "$f missing"
+          done
+          [ "$bad" = 0 ]
+
   run:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
