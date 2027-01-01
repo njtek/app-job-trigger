@@ -3,12 +3,14 @@
 Prints nothing of the figures (these logs are public and the figures are CWC's, which CWC does not let others
 republish): it writes one small JSON file for the private R2 bucket and says only whether the read worked.
 
-python scripts/pricepulse_reservoirs.py OUT.json          read the page, write OUT.json
+python scripts/pricepulse_reservoirs.py OUT.json [RAW.html.gz]
+                                                          read the page, write OUT.json (and the page as served)
 python scripts/pricepulse_reservoirs.py --probe           show the page's shape with every digit masked
 """
 
 from __future__ import annotations
 
+import gzip
 import html
 import json
 import re
@@ -21,10 +23,14 @@ UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.3
 NUM = r"(\d+(?:\.\d+)?)"
 
 
-def page_text() -> str:
+def fetch_page() -> bytes:
     req = urllib.request.Request(URL, headers={"User-Agent": UA, "Accept": "text/html"})
     with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310 - fixed host
-        raw = r.read().decode("utf-8", "replace")
+        return r.read()
+
+
+def page_text(body: bytes) -> str:
+    raw = body.decode("utf-8", "replace")
     raw = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", raw, flags=re.S | re.I)
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", raw))).strip()
 
@@ -55,7 +61,8 @@ def parse(text: str) -> dict:
 
 
 def main(argv: list[str]) -> int:
-    text = page_text()
+    body = fetch_page()
+    text = page_text(body)
     if argv and argv[0] == "--probe":
         for key in ("% full", "BCM", "Updated", "year ago", "normal"):
             for m in list(re.finditer(re.escape(key), text, re.I))[:3]:
@@ -70,6 +77,9 @@ def main(argv: list[str]) -> int:
     got |= {"source": "reservoirs.earth/india (CWC weekly bulletin)", "read_at": datetime.now(UTC).isoformat(timespec="seconds")}
     with open(argv[0], "w", encoding="utf-8") as fh:
         json.dump(got, fh)
+    if len(argv) > 1:  # the whole page as served (every region and reservoir), for the private bucket only
+        with open(argv[1], "wb") as fh:
+            fh.write(gzip.compress(body, mtime=0))
     print("read ok, as of", got["as_of"])
     return 0
 
