@@ -1,7 +1,8 @@
 name: PricePulseIndia reservoirs
 # Reads all-India reservoir storage (% full now and a year ago) from reservoirs.earth/india once a week and puts it in
 # PricePulseIndia's private R2 bucket (pricepulse-data/reservoirs/india.json), where its build reads it for the CPI
-# forecast. The figures come from CWC's weekly bulletin, which CWC does not let others republish, so nothing is
+# forecast. Each week is also kept: reservoirs/history/<as of>.json, and the whole page as served (every region and
+# reservoir) at reservoirs/raw/<as of>.html.gz, so no reading is lost when india.json is replaced. The figures come from CWC's weekly bulletin, which CWC does not let others republish, so nothing is
 # committed or printed here: these logs are public. CWC's own site refuses GitHub's runners.
 #
 # Secrets (already here for the other apps): CLOUDFLARE_API_TOKEN (Workers R2 Storage: Edit) and CLOUDFLARE_ACCOUNT_ID.
@@ -42,10 +43,16 @@ jobs:
           done
       - uses: actions/checkout@v4
       - name: Read reservoirs.earth
-        run: python3 scripts/pricepulse_reservoirs.py "$RUNNER_TEMP/india.json"
+        run: python3 scripts/pricepulse_reservoirs.py "$RUNNER_TEMP/india.json" "$RUNNER_TEMP/page.html.gz"
       - name: Put it in R2
         run: |
-          npx --yes wrangler@4 r2 object put pricepulse-data/reservoirs/india.json \
-            --file "$RUNNER_TEMP/india.json" --content-type application/json --remote > /dev/null 2>&1 \
-            || { echo "::error::R2 upload failed"; exit 1; }
+          put() {
+            npx --yes wrangler@4 r2 object put "pricepulse-data/$1" --file "$2" --content-type "$3" --remote \
+              > /dev/null 2>&1 || { echo "::error::R2 upload failed ($1)"; exit 1; }
+          }
+          as_of=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['as_of'])" "$RUNNER_TEMP/india.json")
+          # History first, so the current file is replaced only once the week is kept.
+          put "reservoirs/history/$as_of.json" "$RUNNER_TEMP/india.json" application/json
+          put "reservoirs/raw/$as_of.html.gz" "$RUNNER_TEMP/page.html.gz" application/gzip
+          put reservoirs/india.json "$RUNNER_TEMP/india.json" application/json
           echo "saved to R2"
